@@ -27,7 +27,7 @@ test('system owner can view and filter the read-only tenant user list', function
     $this->actingAs($owner)
         ->get(route('owner.userlist.index'))
         ->assertOk()
-        ->assertSee('User List')
+        ->assertSee('Daftar Pengguna')
         ->assertSee($userA->email)
         ->assertSee('Operasional')
         ->assertSee($userB->email)

@@ -6,6 +6,7 @@ use App\Enums\ProductRequestPriority;
 use App\Enums\ProductRequestStatus;
 use App\Enums\ProductRequestType;
 use App\Models\Scopes\KoperasiScope;
+use App\Support\OwnerNavigationBadges;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -64,6 +65,15 @@ class ProductRequest extends Model
                 throw new AuthorizationException('Request tidak berada dalam koperasi aktif Anda.');
             }
         });
+
+        // Badge "request baru" di menu owner di-cache 60 detik; segarkan
+        // begitu ada request baru atau statusnya berubah (dari jalur mana pun).
+        static::saved(function (ProductRequest $productRequest): void {
+            if ($productRequest->wasRecentlyCreated || $productRequest->wasChanged('status')) {
+                OwnerNavigationBadges::forget();
+            }
+        });
+        static::deleted(fn () => OwnerNavigationBadges::forget());
     }
 
     protected function casts(): array

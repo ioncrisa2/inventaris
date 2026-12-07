@@ -61,6 +61,7 @@ class User extends Authenticatable
         return [
             'dashboard_banner_dismissed_at' => 'datetime',
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'onboarding_tour_finished_at' => 'datetime',
             'password' => 'hashed',
         ];

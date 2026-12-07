@@ -133,6 +133,32 @@ class StorageUsageService
     }
 
     /**
+     * Status kapasitas volume dari hasil capacitySnapshot(), berdasarkan
+     * ambang ruang bebas di config owner_observability.storage. Dipakai
+     * bersama pemeriksaan Kesehatan Sistem dan panel "Perlu tindakan"
+     * supaya keduanya tidak pernah berbeda pendapat.
+     *
+     * @param  array<string, mixed>  $capacity
+     * @return 'healthy'|'warning'|'critical'|'unknown'
+     */
+    public function capacityStatus(array $capacity): string
+    {
+        $freePercent = $capacity['free_percent'] ?? null;
+        if (($capacity['status'] ?? null) !== 'available' || ! is_numeric($freePercent)) {
+            return 'unknown';
+        }
+
+        $warning = max(0, (float) config('owner_observability.storage.warning_free_percent', 25));
+        $critical = max(0, min($warning, (float) config('owner_observability.storage.critical_free_percent', 5)));
+
+        return match (true) {
+            (float) $freePercent <= $critical => 'critical',
+            (float) $freePercent <= $warning => 'warning',
+            default => 'healthy',
+        };
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function measure(): array

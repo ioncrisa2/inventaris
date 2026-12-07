@@ -19,18 +19,12 @@
     };
 @endphp
 
-<div class="owner-metric-strip" aria-label="Ringkasan metrik">
+<div class="report-summary-grid" aria-label="Ringkasan metrik">
     @foreach ($cards as $card)
-        <article class="owner-metric">
-            <span class="owner-metric__icon" aria-hidden="true">
-                <i class="bi {{ $icons[$card['key']] ?? 'bi-activity' }}"></i>
-            </span>
-            <div>
-                <p>{{ $card['label'] }}</p>
-                <strong class="{{ ($card['format'] ?? null) === 'rupiah' ? 'owner-metric__value--money' : '' }}">
-                    {{ $formatValue($card) }}
-                </strong>
-            </div>
-        </article>
+        <x-report-card
+            :label="$card['label']"
+            :value="$formatValue($card)"
+            :icon="$icons[$card['key']] ?? 'bi-activity'"
+        />
     @endforeach
 </div>

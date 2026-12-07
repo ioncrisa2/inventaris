@@ -18,6 +18,18 @@
     $excelUrl = route('laporan.penyusutan.export', request()->query());
     $printUrl = route('laporan.penyusutan.cetak', request()->query());
     $resetUrl = route('laporan.penyusutan', ['tahun' => $tahunBerjalan]);
+
+    // Ringkasan teks parameter aktif: tahun selalu tampil sebagai konteks,
+    // tapi hanya dihitung sebagai filter bila bukan tahun berjalan.
+    $koperasiTerpilih = $showTenant && $selectedKoperasiId ? $koperasis->firstWhere('id', (int) $selectedKoperasiId) : null;
+    $unitTerpilih = $unitKerjas->firstWhere('id', (int) request('unit_kerja_id'));
+    $filterTambahan = array_values(array_filter([
+        $koperasiTerpilih ? 'Koperasi '.$koperasiTerpilih->nama : null,
+        $unitTerpilih ? 'Unit '.$unitTerpilih->nama_unit : null,
+        request()->filled('kategori') ? 'Golongan '.(config('inventaris.kategori_label_singkat')[request('kategori')] ?? request('kategori')) : null,
+    ]));
+    $filterSummary = [$subtitlePeriode, ...$filterTambahan];
+    $filterCount = count($filterTambahan) + ((int) $tahun !== $tahunBerjalan ? 1 : 0);
 @endphp
 
 <x-report-layout
@@ -27,6 +39,8 @@
     search-placeholder="Cari nama atau kode barang..."
     :has-active-filters="$hasActiveFilters > 0"
     :reset-url="$resetUrl"
+    :filter-summary="$filterSummary"
+    :filter-count="$filterCount"
     :paginator="$barangs"
     unit="aset"
 >

@@ -76,7 +76,10 @@
                 return number_format((float) $value, 2, ',', '.') . ' ms';
             }
             if (in_array($key, ['uptime_seconds', 'oldest_pending_age_seconds', 'oldest_pending_scan_age_seconds', 'age_seconds'], true)) {
-                return number_format((int) $value, 0, ',', '.') . ' detik';
+                // Durasi panjang (uptime berhari-hari) lebih mudah dibaca sebagai "3 hari 4 jam".
+                return (int) $value < 60
+                    ? number_format((int) $value, 0, ',', '.') . ' detik'
+                    : \Carbon\CarbonInterval::seconds((int) $value)->cascade()->locale('id')->forHumans(['parts' => 2]);
             }
             if ($key === 'age_hours') {
                 return number_format((float) $value, 1, ',', '.') . ' jam';
@@ -99,12 +102,15 @@
             return (string) $value;
         };
         $overall = $health['overall_status'];
+        // Masalah ditaruh paling atas supaya owner tidak perlu memindai semua baris.
+        $severityOrder = ['critical' => 0, 'warning' => 1, 'unknown' => 2, 'healthy' => 3];
+        $checks = collect($health['checks'])->sortBy(fn ($check) => $severityOrder[$check['status']] ?? 9);
     @endphp
 
     <x-app-page long-footer>
-        <x-page-header title="Kesehatan Sistem">
+        <x-page-header title="Kesehatan Sistem" subtitle="Pemeriksaan database, antrean, penyimpanan, backup, dan layanan pendukung.">
             <x-slot:actions>
-                <a class="btn btn-outline-secondary" href="{{ route('owner.system-health') }}">
+                <a class="btn btn-light" href="{{ route('owner.system-health') }}">
                     <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Periksa ulang
                 </a>
             </x-slot:actions>
@@ -139,7 +145,7 @@
         </section>
 
         <div class="owner-health-list mt-4">
-            @foreach ($health['checks'] as $key => $check)
+            @foreach ($checks as $key => $check)
                 <article class="owner-health-check owner-status--{{ $check['status'] }}">
                     <div class="owner-health-check__summary">
                         <span class="owner-health-check__icon"><i class="bi {{ $statusIcons[$check['status']] }}"

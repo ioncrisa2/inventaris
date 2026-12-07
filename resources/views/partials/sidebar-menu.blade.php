@@ -4,12 +4,13 @@
 @endphp
 
 <nav class="nav nav-pills flex-column gap-1 sidebar-nav">
-    <div class="sidebar-section-label text-uppercase text-body-secondary small fw-semibold px-3 mt-2 mb-1">Menu Utama</div>
+    <div class="sidebar-section-label">Menu utama</div>
 
     @foreach($groups as $group)
         @if($group['type'] === 'link')
             <a class="nav-link {{ $group['active'] ? 'active' : '' }}" href="{{ route($group['route']) }}">
                 <i class="bi {{ $group['icon'] }}"></i><span>{{ $group['label'] }}</span>
+                @include('partials.nav-badge', ['badge' => $group['badge'] ?? null])
             </a>
         @else
             <button
@@ -20,7 +21,11 @@
                 aria-expanded="true"
                 aria-controls="{{ $idPrefix }}-group-{{ $group['key'] }}"
             >
-                <span class="text-uppercase small fw-semibold">{{ $group['label'] }}</span>
+                <span>{{ $group['label'] }}</span>
+                @if ($group['has_badge'] ?? false)
+                    {{-- Hanya terlihat saat grup diciutkan (lihat custom.css). --}}
+                    <span class="nav-badge nav-badge--neutral sidebar-group-badge" aria-hidden="true">•</span>
+                @endif
                 <i class="bi bi-chevron-down sidebar-group-icon"></i>
             </button>
             <div
@@ -32,6 +37,7 @@
                 @foreach($group['items'] as $item)
                     <a class="nav-link {{ $item['active'] ? 'active' : '' }}" href="{{ route($item['route']) }}">
                         <i class="bi {{ $item['icon'] }}"></i><span>{{ $item['label'] }}</span>
+                        @include('partials.nav-badge', ['badge' => $item['badge'] ?? null])
                     </a>
                 @endforeach
             </div>
@@ -48,7 +54,7 @@
         @endphp
         <div class="mt-auto px-2 pt-3 pb-1 w-100 sidebar-quota border-top">
             <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="small fw-semibold text-body-secondary"><i class="bi bi-cloud-arrow-up me-1"></i> Penyimpanan</span>
+                <span class="small fw-medium text-body-secondary"><i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i> Penyimpanan</span>
                 <span class="small text-body-secondary">{{ $percentage }}%</span>
             </div>
             <div class="progress" style="height: 6px;" aria-label="Penggunaan Penyimpanan" aria-valuenow="{{ $percentage }}" aria-valuemin="0" aria-valuemax="100">

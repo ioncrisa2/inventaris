@@ -63,8 +63,58 @@ paling sesuai, jangan bikin grup "Laporan" baru:
 - **Administrasi** (`administrasi`): Manajemen Pengguna, Role & Hak Akses,
   Pengaturan Aplikasi
 
+**Menu System Owner** (`NavigationMenu::ownerGroups()`, semua label bahasa
+Indonesia) dikelompokkan menurut jenis pekerjaan owner, bukan per modul:
+
+- **Ringkasan Platform** (link) — panel "Perlu tindakan" di atas
+- **Request Produk** (link) — badge jumlah request baru
+- **Koperasi & Pengguna** (`koperasi-pengguna`): Daftar Koperasi (baca
+  saja), Analitik Koperasi, Daftar Pengguna, Role & Hak Akses
+- **Operasional Platform** (`operasional-platform`): Akses Fitur,
+  Pengumuman, Maintenance, Backup & Restore — halaman yang MENGUBAH platform
+- **Pemantauan Sistem** (`pemantauan-sistem`): Kesehatan Sistem,
+  Penyimpanan, Log Aktivitas — halaman yang hanya MEMBACA kondisi
+
+Menu owner baru: kontrol yang mengubah platform → Operasional Platform;
+yang hanya memantau → Pemantauan Sistem. Badge menu diisi lewat
+`App\Support\OwnerNavigationBadges` (di-cache 60 detik; panggil `forget()`
+setelah aksi yang mengubah isinya) — jangan menghitung ulang query berat di
+setiap render sidebar. Owner tidak mengubah data koperasi; perubahan masa
+aktif/override tetap lewat Super Admin di Manajemen Koperasi.
+
 Penamaan label sidebar: kalau item itu sendirian atau utama di domainnya,
 boleh singkat tanpa prefiks "Laporan" (mis. "Penyusutan Aset"). Kalau
 berdampingan dengan data master domain yang sama (mis. Karyawan + Laporan
 Kepegawaian), boleh tetap pakai prefiks "Laporan X" supaya jelas beda dari
 halaman data masternya.
+
+## 3. Token Desain (diadaptasi dari taste-skill)
+
+Sumber kebenaran: blok `:root` + `[data-bs-theme="dark"]` di awal
+`resources/css/custom.css`. Pakai token, jangan tulis nilai mentah baru.
+
+- **Font**: Geist (teks) + Geist Mono (kode barang/NIK, kelas `.table-code`).
+  Jangan kembali ke Inter/Roboto/Plus Jakarta Sans dkk.
+- **Ukuran huruf**: hanya `--fs-xs` 13px (label, header tabel, badge, meta),
+  `--fs-sm` 14px (isi tabel, nav, tombol), `--fs-base` 16px (paragraf, input),
+  `--fs-lg` 20px (judul section), `--fs-xl` 28px (judul halaman, angka stat).
+  Tidak ada teks < 13px.
+- **Bobot**: 400 dan 500 saja (600 khusus nama brand). Penekanan lewat kontras
+  warna, bukan tebal. `fw-bold`/`fw-semibold` sudah dipetakan ke 500.
+- **Label**: kalimat biasa — tidak ada `text-transform: uppercase` / huruf
+  kapital berspasi lebar.
+- **Warna**: netral hangat + SATU aksen teal (`--bs-primary`) untuk tombol
+  primary, link, focus ring, nav aktif, baris terpilih. Warna status hanya
+  lewat `--app-status-{success,warning,danger,info,neutral}` (+ `-text`, `-bg`,
+  `-border`). Tidak ada ungu/lavender, tidak ada gradien dekoratif.
+- **Radius**: `--app-radius-sm` 4px, `--app-radius` 6px, `--app-radius-lg`
+  8px. Lingkaran hanya untuk avatar.
+- **Shadow**: tidak ada saat diam (kartu pakai garis 1px). Shadow hanya untuk
+  lapisan melayang (`--app-shadow-overlay`) dan hover kartu yang berupa link.
+- **Tombol**: satu gaya isi (`.btn-primary`, maksimal satu per tampilan) dan
+  satu gaya sekunder (`.btn-light`/outline sudah diseragamkan).
+- **Badge**: satu gaya tint lembut; `bg-*`/`condition-badge--*` otomatis
+  dipetakan ke token status.
+- **Gerak**: `--app-transition` (150ms, `cubic-bezier(.2,.8,.2,1)`), tanpa
+  bounce, tanpa animasi saat scroll; `prefers-reduced-motion` mematikan semua.
+- **Spasi**: kelipatan 4 (`--s-1`…`--s-8`).

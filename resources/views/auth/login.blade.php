@@ -6,15 +6,17 @@
 
 @section('content')
 <main class="auth-page">
-    <div class="auth-card card shadow-sm">
-        <div class="card-body p-4">
-            <div class="text-center mb-4">
-                <img src="{{ $identitas->logoUrl() ?? asset('assets/img/logo-koperasi.png') }}" alt="Logo" class="auth-logo mb-3">
-                <h1 class="h4 mb-1">Login Sistem {{ $identitas->nama() }}</h1>
-                <p class="text-body-secondary mb-0">Sistem Informasi Inventaris & Kepegawaian</p>
+    <section class="auth-panel" aria-labelledby="authTitle">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <img src="{{ $identitas->logoUrl() ?? asset('assets/img/logo-koperasi.png') }}" alt="Logo {{ $identitas->nama() }}" class="auth-logo">
+                <span>{{ $identitas->nama() }}</span>
             </div>
 
-            <form method="POST" action="{{ route('login') }}">
+            <h1 id="authTitle" class="auth-title">Masuk ke {{ $identitas->nama() }}</h1>
+            <p class="auth-subtitle">Sistem Informasi Inventaris &amp; Kepegawaian</p>
+
+            <form method="POST" action="{{ route('login') }}" class="auth-form">
                 @csrf
                 <div class="mb-3">
                     <label for="email" class="form-label">Email</label>
@@ -37,12 +39,12 @@
                     <label class="form-check-label" for="remember">Ingat saya</label>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="bi bi-box-arrow-in-right"></i>
-                    Masuk
-                </button>
+                <button type="submit" class="btn btn-primary w-100">Masuk</button>
             </form>
         </div>
-    </div>
+    </section>
+
+    {{-- Foto kantor tampil utuh tanpa lapisan gelap; hanya di layar lebar. --}}
+    <div class="auth-visual" aria-hidden="true"></div>
 </main>
 @endsection

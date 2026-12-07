@@ -9,6 +9,7 @@ import './components/mobile-tables';
 import './components/modals';
 import './components/password-peek';
 import './components/role-access-notice';
+import './components/table-overflow';
 import './pages/absensi';
 import './pages/barang';
 import './pages/dashboard';

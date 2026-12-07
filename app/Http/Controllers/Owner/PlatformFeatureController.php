@@ -15,9 +15,12 @@ class PlatformFeatureController extends Controller
     public function index(): View
     {
         $features = collect($this->featureService->catalog());
+        $overrides = $this->featureService->overridesByFeature();
 
         return view('owner.features.index', [
             'featureGroups' => $features->groupBy('category'),
+            'overridesByFeature' => $overrides,
+            'overriddenKoperasiCount' => collect($overrides)->flatten(1)->pluck('id')->unique()->count(),
             'enabledCount' => $features->where('enabled', true)->count(),
             'disabledCount' => $features->where('enabled', false)->count(),
         ]);

@@ -15,8 +15,12 @@ class AnnouncementController extends Controller
             && ($announcement->target_koperasi_id === null
                 || (int) $announcement->target_koperasi_id === (int) $user->koperasi_id);
 
-        abort_unless($isTarget && $announcement->isVisibleNow(), 404);
+        // Pengumuman yang ditarik tetap bisa dibuka dari notifikasi lama,
+        // tetapi isinya tidak lagi ditampilkan.
+        $withdrawn = $announcement->published_at !== null && $announcement->isWithdrawn();
 
-        return view('announcements.show', compact('announcement'));
+        abort_unless($isTarget && ($withdrawn || $announcement->isVisibleNow()), 404);
+
+        return view('announcements.show', compact('announcement', 'withdrawn'));
     }
 }

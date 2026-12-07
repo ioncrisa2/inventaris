@@ -176,7 +176,7 @@ test('owner dashboard shows aggregate request pulse without conversation content
     $this->actingAs($owner)
         ->get(route('owner.dashboard'))
         ->assertOk()
-        ->assertSee('Pusat request produk')
+        ->assertSee('Backlog request')
         ->assertSee('Backlog')
         ->assertDontSee('JUDUL-SENSITIF-TIDAK-DI-DASHBOARD')
         ->assertDontSee('BODY-SENSITIF-TIDAK-DI-DASHBOARD');

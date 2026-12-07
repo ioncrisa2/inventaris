@@ -12,7 +12,7 @@ test('first application access redirects guests to login', function () {
 
     $this->get('/login')
         ->assertOk()
-        ->assertSee('Login Sistem')
+        ->assertSee('Masuk ke')
         ->assertSee('data-password-input', false)
         ->assertSee('data-password-peek', false)
         ->assertSee('bi-eye-slash', false)

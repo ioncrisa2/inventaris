@@ -8,6 +8,7 @@
             <li class="nav-item">
                 <a class="nav-link {{ $group['active'] ? 'active' : '' }}" href="{{ route($group['route']) }}">
                     <i class="bi {{ $group['icon'] }}"></i><span>{{ $group['label'] }}</span>
+                    @include('partials.nav-badge', ['badge' => $group['badge'] ?? null])
                 </a>
             </li>
         @else
@@ -20,12 +21,16 @@
                     aria-expanded="false"
                 >
                     {{ $group['label'] }}
+                    @if ($group['has_badge'] ?? false)
+                        <span class="nav-badge nav-badge--neutral" aria-hidden="true">•</span>
+                    @endif
                 </a>
                 <ul class="dropdown-menu">
                     @foreach($group['items'] as $item)
                         <li>
                             <a class="dropdown-item {{ $item['active'] ? 'active' : '' }}" href="{{ route($item['route']) }}">
                                 <i class="bi {{ $item['icon'] }} me-2"></i>{{ $item['label'] }}
+                                @include('partials.nav-badge', ['badge' => $item['badge'] ?? null])
                             </a>
                         </li>
                     @endforeach

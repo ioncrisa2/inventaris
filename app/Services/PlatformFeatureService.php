@@ -115,6 +115,39 @@ class PlatformFeatureService
         }
     }
 
+    /**
+     * Override per koperasi yang aktif, dikelompokkan per fitur. Hanya
+     * fitur yang dikenal katalog yang dihitung; kunci lama yang sudah
+     * dihapus dari konfigurasi diabaikan.
+     *
+     * @return array<string, list<array{id: int, nama: string, enabled: bool}>>
+     */
+    public function overridesByFeature(): array
+    {
+        $definitions = $this->definitions();
+        $result = [];
+
+        Koperasi::query()
+            ->whereNotNull('feature_overrides')
+            ->orderBy('nama')
+            ->get(['id', 'nama', 'feature_overrides'])
+            ->each(function (Koperasi $koperasi) use (&$result, $definitions): void {
+                foreach ((array) $koperasi->feature_overrides as $featureKey => $enabled) {
+                    if (! array_key_exists($featureKey, $definitions)) {
+                        continue;
+                    }
+
+                    $result[$featureKey][] = [
+                        'id' => (int) $koperasi->id,
+                        'nama' => (string) $koperasi->nama,
+                        'enabled' => (bool) $enabled,
+                    ];
+                }
+            });
+
+        return $result;
+    }
+
     /** @return array<string, array<string, mixed>> */
     public function catalog(): array
     {

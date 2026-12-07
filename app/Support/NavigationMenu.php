@@ -100,7 +100,10 @@ class NavigationMenu
     public static function visibleGroups(User $user): array
     {
         if ($user->isSystemOwner()) {
-            return self::markActive($user, self::ownerGroups());
+            return self::attachBadges(
+                self::markActive($user, self::ownerGroups()),
+                app(OwnerNavigationBadges::class)->all(),
+            );
         }
 
         return self::markActive($user, self::groups());
@@ -110,6 +113,11 @@ class NavigationMenu
      * Navigasi owner hanya memuat control-plane platform. Pengelolaan role
      * ditempatkan di jalur owner tersendiri agar tidak membuka CRUD data
      * operasional tenant kepada identitas system_owner.
+     *
+     * Dikelompokkan per jenis pekerjaan owner: inbox harian di atas, lalu
+     * pengawasan koperasi & akun, kontrol yang mengubah perilaku platform,
+     * dan pemantauan sistem. Menu owner baru masuk ke grup yang paling
+     * sesuai — jangan membuat grup campuran lagi.
      *
      * @return list<array<string, mixed>>
      */
@@ -134,29 +142,65 @@ class NavigationMenu
             ],
             [
                 'type' => 'group',
-                'key' => 'keamanan-akses-platform',
-                'label' => 'Keamanan & Akses',
+                'key' => 'koperasi-pengguna',
+                'label' => 'Koperasi & Pengguna',
                 'items' => [
-                    ['label' => 'User List', 'icon' => 'bi-people', 'route' => 'owner.userlist.index', 'active_routes' => ['owner.userlist.*'], 'permission' => null],
+                    ['label' => 'Daftar Koperasi', 'icon' => 'bi-buildings', 'route' => 'owner.koperasi.index', 'active_routes' => ['owner.koperasi.*'], 'permission' => null],
+                    ['label' => 'Analitik Koperasi', 'icon' => 'bi-graph-up-arrow', 'route' => 'owner.analytics', 'active_routes' => ['owner.analytics', 'owner.analytics.koperasi'], 'permission' => null],
+                    ['label' => 'Daftar Pengguna', 'icon' => 'bi-people', 'route' => 'owner.userlist.index', 'active_routes' => ['owner.userlist.*'], 'permission' => null],
                     ['label' => 'Role & Hak Akses', 'icon' => 'bi-shield-lock', 'route' => 'owner.roles.index', 'active_routes' => ['owner.roles.*'], 'permission' => null],
                 ],
             ],
             [
                 'type' => 'group',
-                'key' => 'observability-platform',
-                'label' => 'Observability',
+                'key' => 'operasional-platform',
+                'label' => 'Operasional Platform',
                 'items' => [
-                    ['label' => 'Analitik Koperasi', 'icon' => 'bi-graph-up-arrow', 'route' => 'owner.analytics', 'active_routes' => ['owner.analytics', 'owner.analytics.koperasi'], 'permission' => null],
-                    ['label' => 'Activity Log', 'icon' => 'bi-clock-history', 'route' => 'owner.activity-logs.index', 'active_routes' => ['owner.activity-logs.*'], 'permission' => null],
-                    ['label' => 'Kesehatan Sistem', 'icon' => 'bi-heart-pulse', 'route' => 'owner.system-health', 'active_routes' => ['owner.system-health'], 'permission' => null],
-                    ['label' => 'Penyimpanan', 'icon' => 'bi-device-ssd', 'route' => 'owner.storage', 'active_routes' => ['owner.storage'], 'permission' => null],
-                    ['label' => 'Backup & Restore', 'icon' => 'bi-safe', 'route' => 'owner.backup.index', 'active_routes' => ['owner.backup.*'], 'permission' => null],
-                    ['label' => 'Maintenance', 'icon' => 'bi-tools', 'route' => 'owner.maintenance.edit', 'active_routes' => ['owner.maintenance.*'], 'permission' => null],
                     ['label' => 'Akses Fitur', 'icon' => 'bi-toggles', 'route' => 'owner.features.index', 'active_routes' => ['owner.features.*'], 'permission' => null],
                     ['label' => 'Pengumuman', 'icon' => 'bi-megaphone', 'route' => 'owner.announcements.index', 'active_routes' => ['owner.announcements.*'], 'permission' => null],
+                    ['label' => 'Maintenance', 'icon' => 'bi-tools', 'route' => 'owner.maintenance.edit', 'active_routes' => ['owner.maintenance.*'], 'permission' => null],
+                    ['label' => 'Backup & Restore', 'icon' => 'bi-safe', 'route' => 'owner.backup.index', 'active_routes' => ['owner.backup.*'], 'permission' => null],
+                ],
+            ],
+            [
+                'type' => 'group',
+                'key' => 'pemantauan-sistem',
+                'label' => 'Pemantauan Sistem',
+                'items' => [
+                    ['label' => 'Kesehatan Sistem', 'icon' => 'bi-heart-pulse', 'route' => 'owner.system-health', 'active_routes' => ['owner.system-health'], 'permission' => null],
+                    ['label' => 'Penyimpanan', 'icon' => 'bi-device-ssd', 'route' => 'owner.storage', 'active_routes' => ['owner.storage'], 'permission' => null],
+                    ['label' => 'Log Aktivitas', 'icon' => 'bi-clock-history', 'route' => 'owner.activity-logs.index', 'active_routes' => ['owner.activity-logs.*'], 'permission' => null],
                 ],
             ],
         ];
+    }
+
+    /**
+     * Pasang badge (dikunci per nama route) ke item menu owner. Grup ikut
+     * ditandai supaya badge tetap terlihat saat grupnya diciutkan.
+     *
+     * @param  list<array<string, mixed>>  $groups
+     * @param  array<string, array{label: string, tone: string, sr: string}>  $badges
+     * @return list<array<string, mixed>>
+     */
+    private static function attachBadges(array $groups, array $badges): array
+    {
+        return array_map(function (array $group) use ($badges) {
+            if ($group['type'] === 'link') {
+                $group['badge'] = $badges[$group['route']] ?? null;
+
+                return $group;
+            }
+
+            $group['items'] = array_map(function (array $item) use ($badges) {
+                $item['badge'] = $badges[$item['route']] ?? null;
+
+                return $item;
+            }, $group['items']);
+            $group['has_badge'] = collect($group['items'])->contains(fn (array $item) => $item['badge'] !== null);
+
+            return $group;
+        }, $groups);
     }
 
     /** @param list<array<string, mixed>> $groups */

@@ -18,6 +18,22 @@
     $printUrl = auth()->user()->can('laporan.kepegawaian.cetak')
         ? route('laporan.kepegawaian.cetak', request()->query())
         : null;
+
+    // Ringkasan teks parameter aktif untuk header panel filter.
+    $koperasiTerpilih = $showTenant && request()->filled('koperasi_id') && isset($koperasis)
+        ? $koperasis->firstWhere('id', (int) request('koperasi_id'))
+        : null;
+    $unitTerpilih = $unitKerjas->firstWhere('id', (int) request('unit_kerja_id'));
+    $filterSummary = array_values(array_filter([
+        $koperasiTerpilih ? 'Koperasi '.$koperasiTerpilih->nama : null,
+        $unitTerpilih ? 'Unit '.$unitTerpilih->nama_unit : null,
+        request()->filled('status_karyawan') ? 'Status '.request('status_karyawan') : null,
+        match (request('keaktifan')) {
+            'aktif' => 'Karyawan aktif',
+            'nonaktif' => 'Karyawan nonaktif',
+            default => null,
+        },
+    ]));
 @endphp
 
 <x-report-layout
@@ -32,6 +48,7 @@
     search-placeholder="Cari nama / NIK karyawan..."
     :has-active-filters="$hasActiveFilters"
     :reset-url="route('laporan.kepegawaian')"
+    :filter-summary="$filterSummary"
 >
     {{-- Slot Filter Bar --}}
     <x-slot:filters>

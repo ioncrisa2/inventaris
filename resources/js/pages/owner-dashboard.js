@@ -23,7 +23,7 @@ const rupiah = new Intl.NumberFormat('id-ID', {
 });
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
-const palette = ['#0e7c6b', '#b8892a', '#3976b8', '#8d5da7', '#c45d43', '#5d7588'];
+const palette = ['#0e7c6b', '#c98a0b', '#2f6fb8', '#6f8f3a', '#c0362c', '#8a847b'];
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 document.querySelectorAll('[data-owner-chart]').forEach((canvas) => {

@@ -13,6 +13,10 @@ use Illuminate\View\View;
 
 class UserListController extends Controller
 {
+    public const INACTIVE_DAYS = 30;
+
+    public const INACTIVE_FILTER = 'tidak-login-30-hari';
+
     /**
      * Daftar baca-saja akun tenant untuk control plane System Owner.
      * CRUD pengguna tetap berada di area operasional per tenant.
@@ -23,6 +27,7 @@ class UserListController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'koperasi_id' => ['nullable', 'integer', Rule::exists('koperasi', 'id')],
             'role_id' => ['nullable', 'integer', Rule::exists('roles', 'id')],
+            'aktivitas' => ['nullable', Rule::in([self::INACTIVE_FILTER])],
         ]);
 
         $users = User::query()
@@ -49,6 +54,11 @@ class UserListController extends Controller
                 ->where('koperasi_id', $koperasiId))
             ->when($filters['role_id'] ?? null, fn ($query, $roleId) => $query
                 ->whereHas('roles', fn ($query) => $query->whereKey($roleId)))
+            // Termasuk akun yang belum pernah login sejak pencatatan dimulai.
+            ->when(($filters['aktivitas'] ?? null) === self::INACTIVE_FILTER, fn ($query) => $query
+                ->where(fn ($query) => $query
+                    ->whereNull('last_login_at')
+                    ->orWhere('last_login_at', '<', now()->subDays(self::INACTIVE_DAYS))))
             ->orderBy('name')
             ->paginate(PerPage::resolve($request, 25))
             ->withQueryString();

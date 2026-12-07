@@ -10,18 +10,22 @@
     'paginator' => null,
     'unit' => 'data',
     'searchName' => 'search',
+    'filterSummary' => [],
+    'filterCount' => null,
 ])
 
 @php
     $currentQuery = request()->query();
-    $searchValue = request($searchName);
+    // Tab aktif dibaca dari ?tab= supaya pagination/sort (yang me-reload
+    // halaman) tetap di tab Rincian, dan tab Rekap bisa ditautkan langsung.
+    $activeTab = request('tab') === 'rekap' ? 'rekap' : 'rincian';
 @endphp
 
 <x-app-page>
     {{-- 1. Header: Judul Laporan + Tombol Export ▾ --}}
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 report-page-header">
         <div>
-            <h1 class="h3 fw-bold text-body-emphasis mb-0">{{ $title }}</h1>
+            <h1 class="report-page-header__title">{{ $title }}</h1>
             @if ($subtitle)
                 <p class="text-body-secondary small mb-0 mt-1">{{ $subtitle }}</p>
             @endif
@@ -40,14 +44,14 @@
                     data-bs-toggle="dropdown"
                     aria-expanded="false"
                 >
-                    <i class="bi bi-box-arrow-up-right"></i>
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
                     <span>Export</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="exportDropdownMenuButton">
                     @if ($excelUrl)
                         <li>
                             <a class="dropdown-item d-flex align-items-center gap-2" href="{{ $excelUrl }}">
-                                <i class="bi bi-file-earmark-excel text-success"></i>
+                                <i class="bi bi-file-earmark-excel" aria-hidden="true"></i>
                                 <span>Export Excel</span>
                             </a>
                         </li>
@@ -55,7 +59,7 @@
                     @if ($printUrl)
                         <li>
                             <a class="dropdown-item d-flex align-items-center gap-2" href="{{ $printUrl }}" target="_blank" rel="noopener">
-                                <i class="bi bi-printer text-primary"></i>
+                                <i class="bi bi-printer" aria-hidden="true"></i>
                                 <span>Cetak</span>
                             </a>
                         </li>
@@ -63,16 +67,16 @@
                     <li>
                         @if ($pdfUrl)
                             <a class="dropdown-item d-flex align-items-center gap-2" href="{{ $pdfUrl }}" target="_blank" rel="noopener">
-                                <i class="bi bi-file-earmark-pdf text-danger"></i>
+                                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
                                 <span>Export PDF</span>
                             </a>
                         @else
-                            <button class="dropdown-item d-flex align-items-center justify-content-between text-body-secondary disabled" type="button" disabled title="TODO: Ekspor PDF akan segera hadir">
+                            <button class="dropdown-item d-flex align-items-center justify-content-between text-body-secondary disabled" type="button" disabled title="Ekspor PDF belum tersedia">
                                 <span class="d-flex align-items-center gap-2">
-                                    <i class="bi bi-file-earmark-pdf text-danger opacity-50"></i>
+                                    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
                                     <span>Export PDF</span>
                                 </span>
-                                <span class="badge bg-secondary-subtle text-secondary small">Segera</span>
+                                <span class="badge bg-secondary">Belum tersedia</span>
                             </button>
                         @endif
                     </li>
@@ -81,86 +85,71 @@
         </div>
     </div>
 
-    {{-- 2. Filter Bar: Dropdown Langsung + Pencarian (Tersimpan di URL) --}}
-    <form method="GET" action="{{ url()->current() }}" class="report-filter-bar d-print-none" data-report-filter-form>
-        {{-- Hidden fields to preserve sort, direction, mode, etc. --}}
-        @foreach(request()->only(['sort', 'direction', 'mode', 'per_page']) as $k => $v)
-            @if(filled($v))
-                <input type="hidden" name="{{ $k }}" value="{{ $v }}">
-            @endif
-        @endforeach
+    {{-- 2. Panel filter collapsible: baris ringkasan + pencarian selalu
+         terlihat, field filter lengkap di area yang bisa diciutkan. --}}
+    <x-filter-panel
+        :summary="$filterSummary"
+        :active="$filterCount"
+        :show-reset="$hasActiveFilters"
+        :reset-url="$resetUrl ?? url()->current()"
+        :search-name="$searchName"
+        :search-placeholder="$searchPlaceholder"
+        id="reportFilter"
+    >
+        <x-slot:hidden>
+            {{-- Pertahankan sort, mode, per_page, dan tab aktif saat filter dikirim. --}}
+            @foreach(request()->only(['sort', 'direction', 'mode', 'per_page', 'tab']) as $k => $v)
+                @if(filled($v) && is_string($v))
+                    <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+                @endif
+            @endforeach
+        </x-slot:hidden>
 
         @isset($filters)
             {{ $filters }}
         @endisset
+    </x-filter-panel>
 
-        {{-- Search Input --}}
-        <div class="report-filter-bar__search">
-            <div class="input-group">
-                <span class="input-group-text bg-body-tertiary border-end-0 text-body-secondary">
-                    <i class="bi bi-search"></i>
-                </span>
-                <input
-                    type="search"
-                    name="{{ $searchName }}"
-                    value="{{ $searchValue }}"
-                    class="form-control border-start-0 ps-0"
-                    placeholder="{{ $searchPlaceholder }}"
-                    aria-label="{{ $searchPlaceholder }}"
-                >
-                @if (filled($searchValue))
-                    @php
-                        $clearQuery = request()->except([$searchName, 'page']);
-                        $clearUrl = url()->current() . ($clearQuery ? '?' . http_build_query($clearQuery) : '');
-                    @endphp
-                    <a href="{{ $clearUrl }}" class="btn btn-outline-secondary border-start-0" title="Hapus pencarian">
-                        <i class="bi bi-x-lg"></i>
-                    </a>
-                @endif
-                <button type="submit" class="btn btn-primary">
-                    Cari
-                </button>
-            </div>
-        </div>
-
-        @if ($hasActiveFilters)
-            <div class="report-filter-bar__reset">
-                <a href="{{ $resetUrl ?? url()->current() }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" title="Reset semua filter">
-                    <i class="bi bi-arrow-counterclockwise"></i>
-                    <span>Reset</span>
-                </a>
-            </div>
-        @endif
-    </form>
-
-    {{-- 3. Kartu Ringkasan (1 baris responsif, desktop flex/grid, mobile 2 kolom) --}}
+    {{-- 3. Kartu ringkasan (stat widget) --}}
     @isset($cards)
         <div class="report-summary-grid report-stat-grid">
             {{ $cards }}
         </div>
     @endisset
 
-    {{-- 4. Panel Rekap (Opsional, berdampingan 2-3 kolom, stack di mobile) --}}
+    {{-- 4. Rekap + Rincian: dipisah ke dua tab (CLAUDE.md §1), bukan
+         ditumpuk atas-bawah. Tanpa rekap, tabel rincian tampil langsung. --}}
     @isset($recap)
-        <div class="report-recap-grid">
-            {{ $recap }}
-        </div>
-    @endisset
-
-    {{-- 5. Tabel Detail (Lebar penuh, sticky header, sticky tfoot) --}}
-    <div class="report-table-card shadow-sm">
-        @isset($tableHeader)
-            <div class="card-header bg-body-tertiary border-bottom py-2 px-3">
-                {{ $tableHeader }}
+        <x-tabs
+            :tabs="[
+                'rincian' => ['label' => 'Rincian'],
+                'rekap' => ['label' => 'Rekapitulasi'],
+            ]"
+            :active="$activeTab"
+            class="report-view-tabs"
+            data-report-view-tabs
+        >
+            <div @class(['tab-pane fade', 'show active' => $activeTab === 'rincian']) id="rincian" role="tabpanel" aria-labelledby="rincian-tab" tabindex="0">
+                <x-report-detail-table :paginator="$paginator" :unit="$unit">
+                    @isset($tableHeader)
+                        <x-slot:header>{{ $tableHeader }}</x-slot:header>
+                    @endisset
+                    {{ $slot }}
+                </x-report-detail-table>
             </div>
-        @endisset
 
-        <div class="report-table-wrapper">
+            <div @class(['tab-pane fade', 'show active' => $activeTab === 'rekap']) id="rekap" role="tabpanel" aria-labelledby="rekap-tab" tabindex="0">
+                <div class="report-recap-grid">
+                    {{ $recap }}
+                </div>
+            </div>
+        </x-tabs>
+    @else
+        <x-report-detail-table :paginator="$paginator" :unit="$unit">
+            @isset($tableHeader)
+                <x-slot:header>{{ $tableHeader }}</x-slot:header>
+            @endisset
             {{ $slot }}
-        </div>
-
-        @if ($paginator)
-            <x-report-pagination :paginator="$paginator" :unit="$unit" />
-        @endif
-    </div>
+        </x-report-detail-table>
+    @endisset
 </x-app-page>

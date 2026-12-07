@@ -25,6 +25,20 @@
     $printUrl = auth()->user()->can('laporan.penggajian.cetak')
         ? route('laporan.penggajian.cetak', request()->query())
         : null;
+
+    // Ringkasan teks parameter aktif: periode selalu tampil sebagai konteks,
+    // tapi hanya dihitung sebagai filter bila bukan bulan berjalan.
+    $koperasiTerpilih = $showTenant && request()->filled('koperasi_id') && isset($koperasis)
+        ? $koperasis->firstWhere('id', (int) request('koperasi_id'))
+        : null;
+    $unitTerpilih = $unitKerjas->firstWhere('id', (int) request('unit_kerja_id'));
+    $periodeBerjalan = (int) $bulan === now()->month && (int) $tahun === now()->year;
+    $filterTambahan = array_values(array_filter([
+        $koperasiTerpilih ? 'Koperasi '.$koperasiTerpilih->nama : null,
+        $unitTerpilih ? 'Unit '.$unitTerpilih->nama_unit : null,
+    ]));
+    $filterSummary = ["{$namaBulan} {$tahun}", ...$filterTambahan];
+    $filterCount = count($filterTambahan) + ($periodeBerjalan ? 0 : 1);
 @endphp
 
 <x-report-layout
@@ -39,6 +53,8 @@
     search-placeholder="Cari nama / NIK karyawan..."
     :has-active-filters="$hasActiveFilters"
     :reset-url="route('laporan.penggajian')"
+    :filter-summary="$filterSummary"
+    :filter-count="$filterCount"
 >
     {{-- Slot Filter Bar --}}
     <x-slot:filters>

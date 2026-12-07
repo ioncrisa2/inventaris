@@ -120,17 +120,17 @@
                             <th class="selection-column">
                                 <x-table-checkbox group="barang" label="Pilih semua barang di halaman ini" select-all />
                             </th>
-                            <th class="table-col-width-100">Kode</th>
-                            <th>Nama Barang</th>
+                            <th>Kode</th>
+                            <th class="table-col-grow">Nama Barang</th>
                             @if($showTenant)
                                 <th>Koperasi</th>
                             @endif
-                            <th class="table-col-width-100">Golongan</th>
+                            <th>Golongan</th>
                             <th>Unit Kerja</th>
-                            <th class="table-col-width-120">Tanggal Perolehan</th>
-                            <th class="text-end table-col-width-150">Nilai Buku</th>
-                            <th class="table-col-width-130">Kondisi</th>
-                            <th class="text-nowrap table-col-width-130">Aksi</th>
+                            <th>Tanggal Perolehan</th>
+                            <th class="text-end">Nilai Buku</th>
+                            <th>Kondisi</th>
+                            <th class="table-col-shrink">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -142,7 +142,7 @@
                             <td class="selection-column">
                                 <x-table-checkbox group="barang" :value="$barang->id" :label="'Pilih '.$barang->nama_barang" />
                             </td>
-                            <td><strong>{{ $barang->kode_barang }}</strong></td>
+                            <td class="text-nowrap"><span class="table-code">{{ $barang->kode_barang }}</span></td>
                             <td>
                                 {{ $barang->nama_barang }}
                                 @if($barang->jenis_barang)
@@ -157,7 +157,7 @@
                                 {{ $barang->unitKerja?->nama_unit ?? 'Belum ditentukan' }}
                                 <div class="small text-body-secondary">{{ $barang->lokasi_penempatan }}</div>
                             </td>
-                            <td>{{ $barang->tanggal_perolehan->format('d/m/Y') }}</td>
+                            <td class="text-nowrap">{{ $barang->tanggal_perolehan->format('d/m/Y') }}</td>
                             <td class="text-end">Rp {{ number_format($barang->nilaiBukuTerakhir(), 0, ',', '.') }}</td>
                             <td><x-badge :color="config('inventaris.kondisi_warna')[$kondisi] ?? 'bg-secondary'">{{ $kondisi }}</x-badge></td>
                             <td class="text-nowrap">

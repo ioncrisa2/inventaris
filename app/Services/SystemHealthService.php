@@ -15,6 +15,9 @@ class SystemHealthService
 {
     private const CACHE_KEY = 'owner-observability:v1:system-health';
 
+    /** Status keseluruhan terakhir, disimpan lebih lama untuk badge & panel owner. */
+    private const LAST_STATUS_KEY = 'owner-observability:v1:last-health-status';
+
     public function __construct(
         private StorageUsageService $storageUsageService,
         private VirusScanner $virusScanner,
@@ -51,11 +54,33 @@ class SystemHealthService
                 $snapshot,
                 max(1, (int) config('owner_observability.health_cache_seconds', 45)),
             );
+            Cache::put(
+                self::LAST_STATUS_KEY,
+                ['status' => $snapshot['overall_status'], 'checked_at' => $snapshot['checked_at']],
+                now()->addDay(),
+            );
         } catch (Throwable) {
             // Hasil tetap dapat digunakan walaupun tidak berhasil di-cache.
         }
 
         return $snapshot;
+    }
+
+    /**
+     * Status keseluruhan dari pemeriksaan terakhir (maks. 1 hari) tanpa
+     * menjalankan pemeriksaan baru — aman dipanggil di setiap render menu.
+     *
+     * @return array{status: string, checked_at: string}|null
+     */
+    public function lastKnownStatus(): ?array
+    {
+        try {
+            $value = Cache::get(self::LAST_STATUS_KEY);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($value) && is_string($value['status'] ?? null) ? $value : null;
     }
 
     /**
@@ -547,9 +572,9 @@ class SystemHealthService
     private function storageCheck(): array
     {
         $capacity = $this->storageUsageService->capacitySnapshot();
-        $freePercent = $capacity['free_percent'] ?? null;
+        $status = $this->storageUsageService->capacityStatus($capacity);
 
-        if (($capacity['status'] ?? null) !== 'available' || ! is_numeric($freePercent)) {
+        if ($status === 'unknown') {
             return $this->result('unknown', 'Kapasitas volume tidak tersedia untuk storage yang digunakan.', [
                 'total_bytes' => null,
                 'used_bytes' => null,
@@ -557,14 +582,6 @@ class SystemHealthService
                 'used_percent' => null,
             ]);
         }
-
-        $warning = max(0, (float) config('owner_observability.storage.warning_free_percent', 15));
-        $critical = max(0, min($warning, (float) config('owner_observability.storage.critical_free_percent', 5)));
-        $status = match (true) {
-            (float) $freePercent <= $critical => 'critical',
-            (float) $freePercent <= $warning => 'warning',
-            default => 'healthy',
-        };
 
         return $this->result(
             $status,

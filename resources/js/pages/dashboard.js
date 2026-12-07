@@ -39,8 +39,14 @@ const weekendBands = {
 
 document.addEventListener('DOMContentLoaded', () => {
     const chartStyles = getComputedStyle(document.documentElement);
-    const chartGridColor = chartStyles.getPropertyValue('--bs-border-color').trim() || '#dee2e6';
-    const chartTextColor = chartStyles.getPropertyValue('--bs-body-color').trim() || '#212529';
+    // Warna grafik diambil dari token CSS (custom.css) supaya ikut tema terang/gelap.
+    const token = (name, fallback) => chartStyles.getPropertyValue(name).trim() || fallback;
+    const chartGridColor = token('--bs-border-color', '#e3e0da');
+    const chartTextColor = token('--bs-secondary-color', '#5f5a53');
+    const warnaHadir = token('--bs-primary', '#0e7c6b');
+    const warnaHadirRgb = token('--bs-primary-rgb', '14, 124, 107');
+    const warnaNetral = token('--app-status-neutral', '#8a847b');
+    Chart.defaults.font.family = token('--bs-font-sans-serif', 'system-ui, sans-serif');
     const chartTrenAbsensi = document.getElementById('chartTrenAbsensi');
 
     if (!chartTrenAbsensi) return;
@@ -52,11 +58,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const seri = parseData(chartTrenAbsensi, 'series', {});
     const statusAbsen = ['Izin', 'Sakit', 'Cuti', 'Dinas', 'Alpha'];
     const warnaAbsen = {
-        Izin: '#d29a11',
-        Sakit: '#0b7285',
+        Izin: token('--app-status-warning', '#c98a0b'),
+        Sakit: token('--app-status-info', '#2f6fb8'),
         Cuti: '#5b8c85',
-        Dinas: '#7b828a',
-        Alpha: '#dc3545',
+        Dinas: warnaNetral,
+        Alpha: token('--app-status-danger', '#c0362c'),
     };
     const maksimumAbsenHarian = Math.max(
         1,
@@ -73,9 +79,9 @@ document.addEventListener('DOMContentLoaded', () => {
             label: 'Hadir',
             data: seri.Hadir || [],
             yAxisID: 'yAttendance',
-            borderColor: '#198754',
-            backgroundColor: 'rgba(25, 135, 84, .14)',
-            pointBackgroundColor: '#198754',
+            borderColor: warnaHadir,
+            backgroundColor: `rgba(${warnaHadirRgb}, .12)`,
+            pointBackgroundColor: warnaHadir,
             borderWidth: 2,
             pointRadius: 2,
             pointHoverRadius: 5,
@@ -103,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
             label: 'Hadir periode sebelumnya',
             data: parseData(chartTrenAbsensi, 'previousAttendance'),
             yAxisID: 'yAttendance',
-            borderColor: '#7b828a',
+            borderColor: warnaNetral,
             borderDash: [6, 5],
             borderWidth: 1.5,
             pointRadius: 0,

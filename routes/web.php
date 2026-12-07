@@ -26,6 +26,7 @@ use App\Http\Controllers\Owner\AnnouncementController as OwnerAnnouncementContro
 use App\Http\Controllers\Owner\MaintenanceController;
 use App\Http\Controllers\Owner\PlatformFeatureController;
 use App\Http\Controllers\Owner\BackupController;
+use App\Http\Controllers\Owner\KoperasiDirectoryController;
 use App\Http\Controllers\Owner\RoleController as OwnerRoleController;
 use App\Http\Controllers\Owner\UserListController;
 use App\Http\Controllers\OwnerAnalyticsController;
@@ -77,12 +78,19 @@ Route::middleware(['auth', 'system_owner'])
             ->name('features.update');
         Route::get('announcements', [OwnerAnnouncementController::class, 'index'])->name('announcements.index');
         Route::post('announcements', [OwnerAnnouncementController::class, 'store'])->name('announcements.store');
+        Route::get('announcements/{announcement}/edit', [OwnerAnnouncementController::class, 'edit'])->name('announcements.edit');
+        Route::put('announcements/{announcement}', [OwnerAnnouncementController::class, 'update'])->name('announcements.update');
         Route::patch('announcements/{announcement}/publish', [OwnerAnnouncementController::class, 'publish'])->name('announcements.publish');
+        Route::patch('announcements/{announcement}/withdraw', [OwnerAnnouncementController::class, 'withdraw'])->name('announcements.withdraw');
         Route::delete('roles/bulk', [OwnerRoleController::class, 'bulkDestroy'])->name('roles.bulk-destroy');
         Route::resource('roles', OwnerRoleController::class)->except(['show']);
         Route::get('userlist', UserListController::class)->name('userlist.index');
+        Route::get('koperasi', KoperasiDirectoryController::class)->name('koperasi.index');
         Route::get('analytics', [OwnerAnalyticsController::class, 'index'])->name('analytics');
         Route::get('activity-logs', ActivityLogController::class)->name('activity-logs.index');
+        Route::get('activity-logs/export', [ActivityLogController::class, 'export'])
+            ->middleware('throttle:10,1')
+            ->name('activity-logs.export');
         Route::get('analytics/koperasi/{koperasi}', [OwnerAnalyticsController::class, 'koperasi'])
             ->whereNumber('koperasi')
             ->name('analytics.koperasi');
@@ -91,6 +99,7 @@ Route::middleware(['auth', 'system_owner'])
             Route::get('storage', StorageUsageController::class)->name('storage');
             Route::get('backup', [BackupController::class, 'index'])->name('backup.index');
             Route::post('backup', [BackupController::class, 'store'])->name('backup.store');
+            Route::post('backup/restore-test', [BackupController::class, 'restoreTest'])->name('backup.restore-test');
         });
 
         Route::prefix('product-requests')->name('product-requests.')->group(function () {

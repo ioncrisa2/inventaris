@@ -2,16 +2,26 @@
 
 namespace App\Services;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 use Throwable;
 
 class LocalBackupService
 {
+    /**
+     * Kunci metadata milik satu proses backup. Saat backup baru berjalan,
+     * hanya kunci ini yang diganti; hasil pemeriksaan repository dan uji
+     * restore sebelumnya tetap tersimpan supaya status kesehatan tidak
+     * dianggap "belum pernah diuji" setiap kali backup harian selesai.
+     */
+    private const BACKUP_KEYS = ['status', 'started_at', 'completed_at', 'size_bytes', 'files_count', 'snapshot_id'];
+
     /** @return array<string,mixed> */
     public function backup(): array
     {
-        $this->writeMetadata(['status' => 'running', 'started_at' => now()->toIso8601String()]);
+        $startedAt = now()->toIso8601String();
+        $this->replaceBackupState(['status' => 'running', 'started_at' => $startedAt]);
         $temporary = $this->temporaryDirectory('inventaris-backup-');
         $dumpPath = $temporary.'/database.sql';
 
@@ -34,16 +44,21 @@ class LocalBackupService
 
             $metadata = [
                 'status' => 'success',
+                'started_at' => $startedAt,
                 'completed_at' => now()->toIso8601String(),
                 'size_bytes' => $summary['size_bytes'],
                 'files_count' => $summary['files_count'],
                 'snapshot_id' => $summary['snapshot_id'],
             ];
-            $this->writeMetadata($metadata);
+            $this->replaceBackupState($metadata);
 
             return $metadata;
         } catch (Throwable $exception) {
-            $this->writeMetadata(['status' => 'failed', 'completed_at' => now()->toIso8601String()]);
+            $this->replaceBackupState([
+                'status' => 'failed',
+                'started_at' => $startedAt,
+                'completed_at' => now()->toIso8601String(),
+            ]);
             throw new \RuntimeException('Backup lokal gagal. Periksa log service backup yang terlindungi.', 0, $exception);
         } finally {
             $this->removeTemporaryDirectory($temporary);
@@ -72,6 +87,10 @@ class LocalBackupService
 
     public function restoreTest(): bool
     {
+        $this->mergeMetadata([
+            'restore_test_status' => 'running',
+            'restore_test_started_at' => now()->toIso8601String(),
+        ]);
         $temporary = $this->temporaryDirectory('inventaris-restore-');
         try {
             $this->ensureRepository();
@@ -263,17 +282,65 @@ class LocalBackupService
     /** @param array<string,mixed> $changes */
     private function mergeMetadata(array $changes): void
     {
+        $this->writeMetadata(array_merge($this->currentMetadata(), $changes));
+    }
+
+    /** @param array<string,mixed> $state */
+    private function replaceBackupState(array $state): void
+    {
+        $preserved = array_diff_key($this->currentMetadata(), array_flip(self::BACKUP_KEYS));
+        $this->writeMetadata(array_merge($preserved, $state));
+    }
+
+    /** @return array<string,mixed> */
+    private function currentMetadata(): array
+    {
         $path = (string) config('backup.metadata_path');
-        $current = [];
-        if (is_file($path)) {
-            try {
-                $decoded = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
-                $current = is_array($decoded) ? $decoded : [];
-            } catch (Throwable) {
-                $current = [];
-            }
+        if (! is_file($path)) {
+            return [];
         }
-        $this->writeMetadata(array_merge($current, $changes));
+
+        try {
+            $decoded = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+
+            return is_array($decoded) ? $decoded : [];
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Operasi yang sedang berjalan menurut metadata: 'backup', 'restore',
+     * atau null. Penanda "running" yang lebih tua dari batas waktu proses
+     * dianggap sisa proses yang mati (mis. worker di-restart) dan diabaikan,
+     * supaya tombol tidak terkunci selamanya.
+     *
+     * @param  array<string,mixed>|null  $metadata
+     */
+    public function runningOperation(?array $metadata = null): ?string
+    {
+        $metadata ??= $this->readMetadata();
+        $isFresh = function (mixed $startedAt): bool {
+            if (! is_string($startedAt) || $startedAt === '') {
+                return true;
+            }
+
+            try {
+                return CarbonImmutable::parse($startedAt)->addSeconds($this->timeout() + 300)->isFuture();
+            } catch (Throwable) {
+                return true;
+            }
+        };
+
+        if (($metadata['status'] ?? null) === 'running' && $isFresh($metadata['started_at'] ?? null)) {
+            return 'backup';
+        }
+
+        if (($metadata['restore_test_status'] ?? null) === 'running' && $isFresh($metadata['restore_test_started_at'] ?? null)) {
+            return 'restore';
+        }
+
+        return null;
     }
 
     /** @return array<string, mixed> */

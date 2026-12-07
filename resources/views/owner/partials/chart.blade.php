@@ -1,27 +1,16 @@
 @props(['id', 'title', 'subtitle' => null, 'chart' => null, 'type' => 'line'])
 
-<section class="owner-panel owner-chart-panel" aria-labelledby="{{ $id }}Title">
-    <header class="owner-panel__header">
-        <div>
-            <h2 id="{{ $id }}Title">{{ $title }}</h2>
-            @if ($subtitle)
-                <p>{{ $subtitle }}</p>
-            @endif
+<x-section-card :title="$title" :subtitle="$subtitle" class="owner-chart-card h-100">
+    @if (!empty($chart['labels']) && !empty($chart['series']))
+        <div class="owner-chart-wrap">
+            <canvas id="{{ $id }}" data-owner-chart data-chart-type="{{ $type }}"
+                data-labels='@json($chart['labels'])' data-series='@json($chart['series'])' role="img"
+                aria-label="{{ $title }}">
+            </canvas>
         </div>
-    </header>
-    <div class="owner-panel__body">
-        @if (!empty($chart['labels']) && !empty($chart['series']))
-            <div class="owner-chart-wrap">
-                <canvas id="{{ $id }}" data-owner-chart data-chart-type="{{ $type }}"
-                    data-labels='@json($chart['labels'])' data-series='@json($chart['series'])' role="img"
-                    aria-label="{{ $title }}">
-                </canvas>
-            </div>
-        @else
-            <div class="owner-empty-state">
-                <i class="bi bi-bar-chart" aria-hidden="true"></i>
-                <p>Belum ada data pada periode ini.</p>
-            </div>
-        @endif
-    </div>
-</section>
+    @else
+        <x-empty-state icon="bi-bar-chart" title="Belum ada data" class="empty-state--compact">
+            Belum ada data pada periode ini.
+        </x-empty-state>
+    @endif
+</x-section-card>

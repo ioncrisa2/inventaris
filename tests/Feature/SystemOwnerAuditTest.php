@@ -105,7 +105,7 @@ test('system owner can view and filter the activity log while other users cannot
             'response_status' => 200,
         ]))
         ->assertOk()
-        ->assertSeeText('Activity Log')
+        ->assertSeeText('Log Aktivitas')
         ->assertSeeText('owner.features.update')
         ->assertSeeText('Koperasi Activity Log');
 

@@ -190,7 +190,7 @@
                                 @error('reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 <div class="form-text">Alasan ini terlihat oleh tenant. Gunakan catatan internal untuk pembahasan privat.</div>
                             </div>
-                            <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Simpan triase</button>
+                            <button class="btn btn-light" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Simpan triase</button>
                         </div>
                     </form>
                 </x-section-card>

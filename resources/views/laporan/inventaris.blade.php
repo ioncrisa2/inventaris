@@ -17,6 +17,20 @@
     $excelUrl = route('laporan.inventaris.export', request()->query());
     $printUrl = route('laporan.inventaris.cetak', request()->query());
     $resetUrl = route('laporan.inventaris');
+
+    // Ringkasan teks parameter aktif untuk header panel filter.
+    $koperasiTerpilih = $showTenant && $selectedKoperasiId ? $koperasis->firstWhere('id', (int) $selectedKoperasiId) : null;
+    $unitTerpilih = $unitKerjas->firstWhere('id', (int) request('unit_kerja_id'));
+    $formatTanggal = fn ($tanggal) => rescue(fn () => \Carbon\Carbon::parse($tanggal)->translatedFormat('j M Y'), $tanggal, false);
+    $filterSummary = array_values(array_filter([
+        $koperasiTerpilih ? 'Koperasi '.$koperasiTerpilih->nama : null,
+        $unitTerpilih ? 'Unit '.$unitTerpilih->nama_unit : null,
+        request()->filled('kategori') ? 'Golongan '.(config('inventaris.kategori_label_singkat')[request('kategori')] ?? request('kategori')) : null,
+        request()->filled('kondisi') ? 'Kondisi '.request('kondisi') : null,
+        request()->filled('tanggal_awal') || request()->filled('tanggal_akhir')
+            ? 'Perolehan '.(request()->filled('tanggal_awal') ? $formatTanggal(request('tanggal_awal')) : '…').' – '.(request()->filled('tanggal_akhir') ? $formatTanggal(request('tanggal_akhir')) : '…')
+            : null,
+    ]));
 @endphp
 
 <x-report-layout
@@ -26,6 +40,7 @@
     search-placeholder="Cari nama, kode, atau jenis barang..."
     :has-active-filters="$hasActiveFilters > 0"
     :reset-url="$resetUrl"
+    :filter-summary="$filterSummary"
     :paginator="$barangs"
     unit="barang"
 >

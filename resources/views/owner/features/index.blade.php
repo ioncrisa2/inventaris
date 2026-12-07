@@ -4,10 +4,7 @@
 
 @section('content')
 <x-app-page>
-    <x-page-header
-        title="Akses Fitur"
-        
-    />
+    <x-page-header title="Akses Fitur" subtitle="Buka atau tutup modul untuk seluruh koperasi sekaligus." />
     <x-flash-alert />
 
     <section class="platform-feature-summary mb-4" aria-label="Ringkasan akses fitur">
@@ -21,6 +18,7 @@
         <dl>
             <div><dt>Aktif</dt><dd>{{ $enabledCount }}</dd></div>
             <div><dt>Nonaktif</dt><dd>{{ $disabledCount }}</dd></div>
+            <div><dt>Koperasi di-override</dt><dd>{{ $overriddenKoperasiCount }}</dd></div>
         </dl>
     </section>
 
@@ -41,11 +39,27 @@
                             <div class="platform-feature-row__content">
                                 <div class="platform-feature-row__title">
                                     <h3>{{ $feature['label'] }}</h3>
-                                    <span class="badge {{ $feature['enabled'] ? 'text-bg-success' : 'text-bg-secondary' }}">
+                                    <span class="badge {{ $feature['enabled'] ? 'bg-success' : 'bg-secondary' }}">
                                         {{ $feature['enabled'] ? 'Aktif' : 'Nonaktif' }}
                                     </span>
                                 </div>
                                 <p>{{ $feature['description'] }}</p>
+                                @php($overrides = $overridesByFeature[$feature['key']] ?? [])
+                                @if (count($overrides) > 0)
+                                    <details class="platform-feature-overrides">
+                                        <summary>Di-override di {{ count($overrides) }} koperasi</summary>
+                                        <ul>
+                                            @foreach ($overrides as $override)
+                                                <li>
+                                                    <span>{{ $override['nama'] }}</span>
+                                                    <x-badge :color="$override['enabled'] ? 'bg-success' : 'bg-secondary'">
+                                                        {{ $override['enabled'] ? 'Dibuka' : 'Ditutup' }}
+                                                    </x-badge>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </details>
+                                @endif
                                 @if($feature['updated_at'])
                                     <small>
                                         Terakhir diubah {{ $feature['updated_at']->locale('id')->diffForHumans() }}
@@ -64,7 +78,7 @@
                                 @csrf
                                 @method('PATCH')
                                 <input type="hidden" name="enabled" value="{{ $feature['enabled'] ? '0' : '1' }}">
-                                <button class="btn btn-sm {{ $feature['enabled'] ? 'btn-outline-danger' : 'btn-primary' }}" type="submit">
+                                <button class="btn btn-sm {{ $feature['enabled'] ? 'btn-outline-danger' : 'btn-light' }}" type="submit">
                                     {{ $feature['enabled'] ? 'Nonaktifkan' : 'Aktifkan kembali' }}
                                 </button>
                             </form>
@@ -77,7 +91,8 @@
 
     <p class="owner-observability-footnote">
         <i class="bi bi-info-circle" aria-hidden="true"></i>
-        Menonaktifkan fitur tidak menghapus tabel, file lampiran, atau riwayat aktivitas. Dashboard, autentikasi, notifikasi, dan panel System Owner sengaja tidak dapat dimatikan dari halaman ini.
+        Status di halaman ini berlaku global. Koperasi yang di-override (diatur Super Admin di Manajemen Koperasi)
+        mengikuti override-nya sendiri. Menonaktifkan fitur tidak menghapus tabel, file lampiran, atau riwayat aktivitas. Dashboard, autentikasi, notifikasi, dan panel System Owner sengaja tidak dapat dimatikan dari halaman ini.
     </p>
 </x-app-page>
 @endsection

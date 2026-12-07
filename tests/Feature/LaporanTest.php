@@ -233,6 +233,45 @@ test('all report pages use the same restrained summary grid', function () {
     }
 });
 
+test('report pages split recap and detail into tabs with rincian as default', function () {
+    foreach (['laporan.inventaris', 'laporan.kepegawaian', 'laporan.penggajian'] as $routeName) {
+        $html = $this->get(route($routeName))->assertOk()->getContent();
+
+        expect($html)
+            ->toContain('data-report-view-tabs')
+            ->toContain('id="rincian-tab"')
+            ->toContain('id="rekap-tab"')
+            ->toMatch('/class="tab-pane fade show active" id="rincian"/');
+    }
+
+    $this->get(route('laporan.inventaris', ['tab' => 'rekap']))
+        ->assertOk()
+        ->assertSee('class="tab-pane fade show active" id="rekap"', false);
+});
+
+test('report filter panel is collapsible and summarises active filters', function () {
+    $this->get(route('laporan.inventaris'))
+        ->assertOk()
+        ->assertSee('data-bs-toggle="collapse"', false)
+        ->assertSee('Semua data, tanpa filter');
+
+    $this->get(route('laporan.inventaris', [
+        'unit_kerja_id' => $this->unitIt->id,
+        'kategori' => 'Bukan Bangunan - Kelompok 1',
+    ]))
+        ->assertOk()
+        ->assertSee('Unit IT · Golongan Kel. 1')
+        ->assertSee('aria-label="2 filter aktif"', false)
+        ->assertSee('Reset filter');
+});
+
+test('period based reports always show the period without counting it as a filter', function () {
+    $this->get(route('laporan.penggajian', ['bulan' => now()->month, 'tahun' => now()->year]))
+        ->assertOk()
+        ->assertSee(now()->translatedFormat('F').' '.now()->year)
+        ->assertDontSee('filter aktif"', false);
+});
+
 test('attendance and payroll reports localize month names to Indonesian', function () {
     foreach (['laporan.absensi', 'laporan.penggajian'] as $routeName) {
         $this->get(route($routeName, ['bulan' => 7, 'tahun' => 2026]))

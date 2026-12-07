@@ -1,56 +1,96 @@
 @extends('layouts.app')
 
-@section('title', 'Pengumuman Platform')
+@section('title', 'Pengumuman - System Owner')
+
+@php
+    $formatDate = static fn ($date): ?string => $date?->locale('id')->translatedFormat('j M Y, H:i');
+    $koperasiNames = $koperasis->pluck('nama', 'id');
+@endphp
 
 @section('content')
 <x-app-page>
-    <x-page-header title="Pengumuman Platform" />
+    <x-page-header title="Pengumuman"
+        subtitle="Pengumuman dikirim sebagai notifikasi ke Admin Primer. Draf bisa diubah; yang sudah terbit hanya bisa ditarik." />
     <x-flash-alert />
 
     <div class="row g-4">
         <div class="col-xl-5">
-            <div class="card">
-                <div class="card-header"><span>Buat Draf</span></div>
-                <form method="POST" action="{{ route('owner.announcements.store') }}">
+            <x-section-card title="Buat draf">
+                <form method="POST" action="{{ route('owner.announcements.store') }}" id="announcement-create-form">
                     @csrf
-                    <div class="card-body">
-                        <div class="mb-3"><x-form.input name="title" label="Judul" required maxlength="200" /></div>
-                        <div class="mb-3">
-                            <label class="form-label" for="body">Isi pengumuman <span class="text-danger">*</span></label>
-                            <textarea class="form-control @error('body') is-invalid @enderror" id="body" name="body" rows="7" maxlength="10000" required>{{ old('body') }}</textarea>
-                            @error('body')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <x-form.select name="priority" label="Prioritas" :options="collect(['info' => 'Informasi', 'warning' => 'Peringatan', 'critical' => 'Kritis'])" value="info" required />
-                            </div>
-                            <div class="col-md-6">
-                                <x-form.select name="target_koperasi_id" label="Target" :options="$koperasis->pluck('nama', 'id')" placeholder="Semua Admin Primer" help="Kosongkan untuk seluruh koperasi." />
-                            </div>
-                            <div class="col-md-6"><x-form.input name="starts_at" label="Mulai tampil" type="datetime-local" /></div>
-                            <div class="col-md-6"><x-form.input name="ends_at" label="Selesai tampil" type="datetime-local" /></div>
-                        </div>
-                    </div>
-                    <div class="card-footer text-end"><button class="btn btn-primary" type="submit">Simpan Draf</button></div>
+                    @include('owner.announcements.partials.form-fields')
                 </form>
-            </div>
+                <x-slot:footer>
+                    <div class="text-end">
+                        <button class="btn btn-primary" type="submit" form="announcement-create-form">Simpan draf</button>
+                    </div>
+                </x-slot:footer>
+            </x-section-card>
         </div>
         <div class="col-xl-7">
-            <x-data-table :paginator="$announcements" title="Riwayat Pengumuman">
-                <table class="table table-hover align-middle mb-0">
-                    <thead><tr><th>Pengumuman</th><th>Target</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+            <x-data-table :paginator="$announcements" title="Riwayat pengumuman">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="table-col-grow">Pengumuman</th>
+                            <th scope="col">Target</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="table-col-shrink">Aksi</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         @forelse($announcements as $announcement)
+                            @php($status = $announcement->status())
+                            @php($badge = \App\Models\PlatformAnnouncement::STATUS_BADGES[$status])
                             <tr>
-                                <td><strong>{{ $announcement->title }}</strong><div class="small text-body-secondary">{{ $announcement->created_at->translatedFormat('d F Y H:i') }}</div></td>
-                                <td>{{ $announcement->target_koperasi_id ? ($koperasis->firstWhere('id', $announcement->target_koperasi_id)?->nama ?? 'Koperasi tidak tersedia') : 'Semua Admin Primer' }}</td>
-                                <td><span class="badge {{ $announcement->published_at ? 'bg-success' : 'bg-secondary' }}">{{ $announcement->published_at ? 'Terbit' : 'Draf' }}</span></td>
-                                <td class="text-end">
-                                    @if(! $announcement->published_at)
-                                        <form method="POST" action="{{ route('owner.announcements.publish', $announcement) }}">
+                                <td>
+                                    <div>{{ $announcement->title }}</div>
+                                    <div class="small text-body-secondary">
+                                        {{ \App\Models\PlatformAnnouncement::PRIORITY_LABELS[$announcement->priority] ?? $announcement->priority }}
+                                        · dibuat {{ $formatDate($announcement->created_at) }}
+                                    </div>
+                                </td>
+                                <td>
+                                    {{ $announcement->target_koperasi_id
+                                        ? ($koperasiNames[$announcement->target_koperasi_id] ?? 'Koperasi tidak tersedia')
+                                        : 'Semua Admin Primer' }}
+                                </td>
+                                <td>
+                                    <x-badge :color="$badge['color']">{{ $badge['label'] }}</x-badge>
+                                    <div class="small text-body-secondary">
+                                        @switch($status)
+                                            @case('terjadwal')
+                                                Mulai {{ $formatDate($announcement->starts_at) }}
+                                                @break
+                                            @case('tayang')
+                                                {{ $announcement->ends_at ? 'Sampai '.$formatDate($announcement->ends_at) : 'Tanpa batas akhir' }}
+                                                @break
+                                            @case('berakhir')
+                                                Berakhir {{ $formatDate($announcement->ends_at) }}
+                                                @break
+                                            @case('ditarik')
+                                                Ditarik {{ $formatDate($announcement->withdrawn_at) }}
+                                                @break
+                                        @endswitch
+                                    </div>
+                                </td>
+                                <td class="text-nowrap">
+                                    @if ($status === 'draf')
+                                        <div class="d-flex gap-2">
+                                            <a class="btn btn-sm btn-light" href="{{ route('owner.announcements.edit', $announcement) }}">Ubah</a>
+                                            <form method="POST" action="{{ route('owner.announcements.publish', $announcement) }}"
+                                                onsubmit="return confirm('Terbitkan pengumuman ini? Notifikasi langsung dikirim dan isinya tidak bisa diubah lagi.')">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button class="btn btn-sm btn-light" type="submit">Terbitkan</button>
+                                            </form>
+                                        </div>
+                                    @elseif ($status !== 'ditarik')
+                                        <form method="POST" action="{{ route('owner.announcements.withdraw', $announcement) }}"
+                                            onsubmit="return confirm('Tarik pengumuman ini? Pengumuman berhenti tampil dan notifikasi yang belum dibaca dihapus.')">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="btn btn-sm btn-warning" type="submit">Terbitkan</button>
+                                            <button class="btn btn-sm btn-outline-danger" type="submit">Tarik</button>
                                         </form>
                                     @else
                                         <span class="text-body-secondary">—</span>
