@@ -14,6 +14,7 @@ use App\Notifications\StoredFileRejected;
 use App\Services\AsyncUploadService;
 use App\Services\MediaCleanupService;
 use App\Services\StoredFileService;
+use App\Services\SystemHealthService;
 use App\Support\UploadPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -327,6 +328,36 @@ test('x accel hanya mengirim internal redirect setelah file siap dan terotorisas
         ->assertHeader('X-Accel-Redirect', '/protected-files/'.str_replace('/', '/', $path))
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+});
+
+test('file milik tenant tidak dianggap yatim saat health dan cleanup berjalan sebagai system owner', function () {
+    $unit = UnitKerja::create(['nama_unit' => 'Arsip', 'kode' => 'ARS']);
+    $barang = Barang::create([
+        'kode_barang' => 'ARS-1', 'nama_barang' => 'Lemari arsip', 'kategori' => 'Lainnya',
+        'unit_kerja_id' => $unit->id, 'tanggal_perolehan' => now()->subDay(), 'harga_perolehan' => 1000,
+    ]);
+    $path = 'tenants/'.$this->user->koperasi_id.'/asset_photo/2026/12/'.Str::uuid().'.webp';
+    Storage::disk('public')->put($path, 'gambar');
+    $stored = StoredFile::query()->create([
+        'uuid' => (string) Str::uuid(), 'koperasi_id' => $this->user->koperasi_id,
+        'uploaded_by' => $this->user->id, 'policy' => 'asset_photo', 'collection' => 'foto_sampul',
+        'status' => 'ready', 'scan_status' => 'clean', 'disk' => 'public', 'path' => $path,
+        'original_name' => 'lemari.webp', 'mime_type' => 'image/webp', 'extension' => 'webp',
+        'source_size_bytes' => 6, 'final_size_bytes' => 6,
+        'source_checksum_sha256' => hash('sha256', 'a'), 'final_checksum_sha256' => hash('sha256', 'a'),
+    ]);
+    $stored->owner()->associate($barang)->save();
+
+    // System owner tidak punya koperasi: scope tenant menyembunyikan semua
+    // owner milik koperasi bila pengecekan tidak melepas scope itu.
+    $this->actingAs(systemOwnerUser());
+
+    $health = app(SystemHealthService::class)->snapshot(true);
+    $stats = app(MediaCleanupService::class)->run(dryRun: true);
+
+    expect($health['checks']['media_pipeline']['metrics']['orphan_files'])->toBe(0)
+        ->and($stats['orphaned'])->toBe(0)
+        ->and(StoredFile::query()->whereKey($stored->id)->exists())->toBeTrue();
 });
 
 test('emergency capacity guard menolak upload dengan status 507', function () {

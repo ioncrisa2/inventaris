@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Jobs\ScanStoredFile;
+use App\Models\Scopes\KoperasiScope;
 use App\Models\StoredFile;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -55,7 +57,12 @@ class MediaCleanupService
         StoredFile::query()
             ->whereNotNull('owner_type')
             ->whereNotNull('owner_id')
-            ->with(['owner', 'variants'])
+            // File dihapus permanen bila owner-nya hilang, jadi keberadaan owner
+            // harus dicek tanpa scope tenant user yang kebetulan login.
+            ->with([
+                'owner' => fn (MorphTo $owner) => $owner->withoutGlobalScopes([KoperasiScope::class]),
+                'variants',
+            ])
             ->chunkById($chunk, function ($files) use (&$stats, $dryRun): void {
                 foreach ($files as $file) {
                     try {

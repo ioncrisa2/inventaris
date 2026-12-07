@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Contracts\VirusScanner;
+use App\Models\Scopes\KoperasiScope;
 use App\Models\StoredFile;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -387,7 +389,9 @@ class SystemHealthService
         return StoredFile::query()
             ->whereNotNull('owner_type')
             ->whereNotNull('owner_id')
-            ->with('owner')
+            // Halaman ini dibuka System Owner (tanpa koperasi): tanpa melepas
+            // scope tenant, semua owner milik koperasi tampak hilang.
+            ->with(['owner' => fn (MorphTo $owner) => $owner->withoutGlobalScopes([KoperasiScope::class])])
             ->limit($limit)
             ->get()
             ->filter(function (StoredFile $file): bool {
